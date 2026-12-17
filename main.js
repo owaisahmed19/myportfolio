@@ -1,7 +1,6 @@
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
-import { saveSubmission, getSubmissions } from './db.js';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -26,16 +25,11 @@ gsap.ticker.add((time) => {
 gsap.ticker.lagSmoothing(0);
 
 // DOM Content Loaded Handler
-document.addEventListener('DOMContentLoaded', async () => {
+document.addEventListener('DOMContentLoaded', () => {
   initNavigation();
   initHeroAnimations();
   initScrollReveals();
   initModals();
-  initContactForm();
-
-  // Log existing submissions
-  const briefs = await getSubmissions();
-  console.log('📂 Stored Brief Submissions:', briefs);
 });
 
 // Navigation & Smooth Scroll
@@ -246,95 +240,5 @@ function initModals() {
     if (e.target === modal) {
       modal.classList.remove('active');
     }
-  });
-}
-
-// Contact Form with Direct Email Delivery & Database Persistence
-function initContactForm() {
-  const form = document.getElementById('contact-form');
-  const statusEl = document.getElementById('form-status');
-  if (!form) return;
-
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
-
-    const name = document.getElementById('form-name').value.trim();
-    const email = document.getElementById('form-email').value.trim();
-    const brief = document.getElementById('form-brief').value.trim();
-
-    if (!name || !email || !brief) {
-      if (statusEl) {
-        statusEl.style.display = 'block';
-        statusEl.style.color = '#ef4444';
-        statusEl.textContent = 'Please fill out all required fields.';
-      }
-      return;
-    }
-
-    const btn = document.getElementById('submit-btn');
-    const originalText = btn.innerHTML;
-
-    btn.innerHTML = 'Sending...';
-    btn.disabled = true;
-
-    // 1. Save to Local DB (IndexedDB / LocalStorage)
-    const savedData = await saveSubmission({ name, email, brief });
-
-    // 2. Send via Web3Forms API (Free Email Gateway)
-    const formAccessKey = form.getAttribute('data-access-key') || '';
-    let sentSuccessfully = false;
-
-    if (formAccessKey) {
-      try {
-        const response = await fetch('https://api.web3forms.com/submit', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json'
-          },
-          body: JSON.stringify({
-            access_key: formAccessKey,
-            name: name,
-            email: email,
-            message: brief,
-            subject: `Portfolio Message from ${name}`
-          })
-        });
-
-        const result = await response.json();
-        if (result.success) {
-          sentSuccessfully = true;
-        }
-      } catch (err) {
-        console.warn('Form API error, switching to mailto link:', err);
-      }
-    }
-
-    // 3. Fallback: Trigger direct mailto if form key is not configured or fails
-    if (!sentSuccessfully && !formAccessKey) {
-      window.location.href = `mailto:owaisahmed2208957@gmail.com?subject=${encodeURIComponent('Portfolio Contact from ' + name)}&body=${encodeURIComponent('Name: ' + name + '\nEmail: ' + email + '\n\nMessage:\n' + brief)}`;
-    }
-
-    // 4. Update UI Status
-    setTimeout(() => {
-      btn.innerHTML = 'Message Sent! ✨';
-      btn.style.background = '#10b981';
-      btn.style.color = '#fff';
-
-      if (statusEl) {
-        statusEl.style.display = 'block';
-        statusEl.style.color = '#10b981';
-        statusEl.textContent = `Thank you ${name}! Your message has been sent.`;
-      }
-
-      form.reset();
-
-      setTimeout(() => {
-        btn.innerHTML = originalText;
-        btn.style.background = '';
-        btn.style.color = '';
-        btn.disabled = false;
-      }, 5000);
-    }, 600);
   });
 }
